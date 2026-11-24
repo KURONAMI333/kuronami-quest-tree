@@ -63,6 +63,18 @@ class FtbTextTest {
     }
 
     @Test
+    void anEmbedTokenIsSeparateFromTheRecipeLink() {
+        List<FtbText.Token> t = tokens("{recipe:minecraft:iron_ingot Iron} then {embed:minecraft:iron_pickaxe}");
+        assertEquals(FtbText.Token.Kind.RECIPE, t.get(0).kind());
+        FtbText.Token embed = t.stream().filter(v -> v.kind() == FtbText.Token.Kind.RECIPE_EMBED).findFirst().orElseThrow();
+        assertEquals("minecraft:iron_pickaxe", embed.target());
+        for (String bad : List.of("{embed:}", "{embed:https://example.com/x}", "{embed:Test:Thing}", "{embed:minecraft:}")) {
+            assertTrue(tokens("x " + bad + " y").stream().noneMatch(v -> v.kind() == FtbText.Token.Kind.RECIPE_EMBED),
+                    "not an embed: " + bad);
+        }
+    }
+
+    @Test
     void anItemTokenCarriesItsIdAndCount() {
         List<FtbText.Token> t = tokens("bring {item:minecraft:diamond} and {item:minecraft:iron_ingot 4} or {item:coal x8}");
         assertEquals(FtbText.Token.Kind.ITEM, t.get(1).kind());
