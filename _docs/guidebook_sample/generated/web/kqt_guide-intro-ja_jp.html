@@ -8,8 +8,19 @@
     body{max-width:46rem;margin:2rem auto;padding:0 1rem;font:16px/1.7 sans-serif}
     h1{border-bottom:2px solid #888;padding-bottom:.4rem}
     h2{margin-top:2rem}
-    .recipe{display:block;border:1px solid #bbb;border-radius:6px;padding:.4rem .8rem;margin:.6rem 0;background:#f6f6f6}
     code{font-family:monospace}
+    .item-inline{white-space:nowrap}
+    .item-id{font-size:.75em;color:#555;margin-left:.25em}
+    .recipe{border:1px solid #bbb;border-radius:6px;padding:.6rem;margin:.8rem 0;background:#f6f6f6;color:#222}
+    .recipe-title{font-weight:bold;margin-bottom:.4rem}
+    .recipe-body{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+    .recipe-grid{display:inline-block;border:2px solid #888;padding:2px;background:#e8e8e8}
+    .recipe-row{display:flex}
+    .recipe-cell{width:5rem;height:4rem;margin:2px;border:1px solid #999;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:.72rem;line-height:1.2;overflow:hidden;word-break:break-all}
+    .recipe-cell.empty{border-color:#ccc;background:#fafafa}
+    .recipe-result{padding:.4rem .6rem;border:2px solid #888;background:#fff}
+    .arrow{font-size:1.6rem;color:#555}
+    .recipe-note{font-size:.85rem;color:#666}
   </style>
 </head>
 <body>
@@ -17,11 +28,11 @@
   <p>この章では、最初の工具を作るまでを説明します。</p>
   <p>本文に埋め込んだレシピは、カーソルを合わせると材料を確認できます。</p>
   <h2 id="getting_started">はじめに</h2>
-  <p><code>minecraft:raw_iron</code> を集め、熔炉で鉄インゴットにします。</p>
-  <p><span class="recipe">Recipe <code>minecraft:iron_ingot</code></span></p>
+  <p><span class="item-inline"><span class="item-name">生鉄</span><code class="item-id">raw_iron</code></span> を集め、熔炉で鉄インゴットにします。</p>
+  <div class="recipe"><div class="recipe-title">鉄インゴット（精錬） <code>minecraft:iron_ingot_from_smelting_raw_iron</code></div><div class="recipe-body"><div class="recipe-grid"><div class="recipe-row"><div class="recipe-cell"><span class="item-name">生鉄</span><code class="item-id">raw_iron</code></div></div></div><span class="arrow">&#8595;</span><div class="recipe-result"><span class="item-name">鉄インゴット</span><code class="item-id">iron_ingot</code></div></div></div>
   <h2 id="first_pickaxe">つるはしを作る</h2>
   <p>鉄インゴットを作業台に並べると、つるはしができます。</p>
-  <p><span class="recipe">Recipe <code>minecraft:iron_pickaxe</code></span></p>
+  <div class="recipe"><div class="recipe-title">鉄のつるはし <code>minecraft:iron_pickaxe</code></div><div class="recipe-body"><div class="recipe-grid"><div class="recipe-row"><div class="recipe-cell"><span class="item-name">鉄インゴット</span><code class="item-id">iron_ingot</code></div><div class="recipe-cell"><span class="item-name">鉄インゴット</span><code class="item-id">iron_ingot</code></div><div class="recipe-cell"><span class="item-name">鉄インゴット</span><code class="item-id">iron_ingot</code></div></div><div class="recipe-row"><div class="recipe-cell empty"></div><div class="recipe-cell"><span class="item-name">棒</span><code class="item-id">stick</code></div><div class="recipe-cell empty"></div></div><div class="recipe-row"><div class="recipe-cell empty"></div><div class="recipe-cell"><span class="item-name">棒</span><code class="item-id">stick</code></div><div class="recipe-cell empty"></div></div></div><span class="arrow">&#8594;</span><div class="recipe-result"><span class="item-name">鉄のつるはし</span><code class="item-id">iron_pickaxe</code></div></div></div>
   <p>作ったら <a href="#first_pickaxe">この章の先頭</a> に戻れます。</p>
 </body>
 </html>

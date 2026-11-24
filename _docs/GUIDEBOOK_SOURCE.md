@@ -53,8 +53,15 @@ Language keys follow the existing data model:
 - `progression.<namespace>.<chapter>.<node>.desc`
 
 Copy the `game/` tree into a data pack's `data/` folder. The HTML page is self-contained: no scripts, no external CSS,
-no remote images. A recipe marker becomes a labelled block with the recipe id, and a node link becomes an in-page
-anchor to the matching section.
+no remote images. A recipe marker becomes a 3×3 crafting grid or a furnace input→result pair drawn as labelled cells;
+a recipe the converter does not know falls back to an item row. `{item:}` is shown by item name with its short id.
+A node link becomes an in-page anchor to the matching section. Both `!recipe[...]` and a literal `{embed:...}` are
+read on the web side, and escaping is applied once to surrounding text only.
+
+Namespace, chapter, locale and section ids must be lower-case `[a-z0-9_.-]`, cannot be empty or contain `..`, and a
+section id cannot be repeated, so generated paths stay below the output directory.
+
+Converter tests: `python3 -m unittest tools.test_guidebook_build` (stdlib only).
 
 ## Running it
 
