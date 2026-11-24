@@ -1,0 +1,69 @@
+package com.kuronami.questtree.client;
+
+import java.util.Locale;
+
+/**
+ * Text search for guidebook descriptions. The book's own search used to read only titles, task names and reward names;
+ * this adds the flat body text without a full-text index. Japanese has no case, so a substring of the raw text is also
+ * a substring of the lower-cased text; markup and colour codes are removed so a query never matches a token's syntax.
+ */
+final class GuideSearch {
+
+    private GuideSearch() {
+    }
+
+    /** The description as one lower-cased string with markup removed and whitespace normalised. */
+    static String flatten(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '{') {
+                int end = raw.indexOf('}', i + 1);
+                if (end > i) {
+                    String body = raw.substring(i + 1, end);
+                    String label = label(body);
+                    if (label != null && !label.isEmpty()) {
+                        out.append(label).append(' ');
+                    }
+                    i = end;
+                    continue;
+                }
+            }
+            if ((c == '&' || c == '\u00a7') && i + 1 < raw.length()
+                    && "0123456789abcdefklmnor".indexOf(Character.toLowerCase(raw.charAt(i + 1))) >= 0) {
+                i++;
+                continue;
+            }
+            if (c == '\\' && i + 1 < raw.length() && (raw.charAt(i + 1) == 'n' || raw.charAt(i + 1) == '&')) {
+                out.append(raw.charAt(i + 1) == 'n' ? ' ' : '&');
+                i++;
+                continue;
+            }
+            out.append(Character.isWhitespace(c) ? ' ' : c);
+        }
+        return out.toString().strip().toLowerCase(Locale.ROOT);
+    }
+
+    /** Link tokens search by their visible label; every other token is markup, not text. */
+    private static String label(String body) {
+        for (String prefix : new String[]{"open_url:", "quest:", "recipe:"}) {
+            if (body.startsWith(prefix)) {
+                String rest = body.substring(prefix.length()).strip();
+                int split = rest.indexOf(' ');
+                return split < 0 ? "" : rest.substring(split + 1).strip();
+            }
+        }
+        return null;
+    }
+
+    /** Whether the query is a substring of the description's visible text. */
+    static boolean descriptionMatches(String raw, String lowerQuery) {
+        if (lowerQuery == null || lowerQuery.isEmpty()) {
+            return true;
+        }
+        return flatten(raw).contains(lowerQuery);
+    }
+}

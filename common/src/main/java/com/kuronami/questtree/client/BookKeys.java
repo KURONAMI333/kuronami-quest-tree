@@ -21,6 +21,8 @@ public final class BookKeys {
     public static final KeyMapping ZOOM_OUT = key("zoom_out", GLFW.GLFW_KEY_MINUS);
     public static final KeyMapping ZOOM_RESET = key("zoom_reset", GLFW.GLFW_KEY_0);
     public static final KeyMapping INFO = key("info", GLFW.GLFW_KEY_F1);
+    /** Over an item in the recipe viewer or an inventory, opens that item's guide page. Rebindable in Controls. */
+    public static final KeyMapping GUIDE_FROM_VIEWER = key("guide_from_viewer", GLFW.GLFW_KEY_G);
     public static final KeyMapping NEXT_CHAPTER = key("next_chapter", GLFW.GLFW_KEY_TAB);
     public static final KeyMapping PREV_CHAPTER = key("prev_chapter", GLFW.GLFW_KEY_TAB);
 

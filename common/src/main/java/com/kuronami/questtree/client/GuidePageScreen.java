@@ -1,0 +1,280 @@
+package com.kuronami.questtree.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The guidebook's page view: one node's description drawn as a readable page, with embedded recipes and the same links
+ * as the quest sheet. The page is the "book" side of the tree and page pair; the tree stays the {@link ProgressScreen}.
+ */
+public final class GuidePageScreen extends Screen {
+
+    private final String nodeKey;
+    private final Screen parent;
+    private ClientModel.Node node;
+    private String chapterTitle = "";
+    private String chapterId = "";
+    private int scroll;
+    private int maxScroll;
+    private int pageX;
+    private int pageY;
+    private int pageW;
+    private int pageH;
+    private int contentTop;
+    private int contentBottom;
+    private ItemStack hoverStack = ItemStack.EMPTY;
+    private final List<Click> clicks = new ArrayList<>();
+
+    private record Click(int x, int y, int w, int h, Runnable action, ItemStack stack) {
+    }
+
+    private GuidePageScreen(Screen parent, String nodeKey) {
+        super(Component.literal(""));
+        this.parent = parent;
+        this.nodeKey = nodeKey;
+    }
+
+    /** Opens a node as a page; an unknown or hidden node leaves the current screen alone. */
+    public static void open(Screen parent, String nodeKey) {
+        ClientModel m = ClientProgress.model();
+        if (m == null || !m.nodesByKey.containsKey(nodeKey) || !ClientProgress.visible(nodeKey)) {
+            return;
+        }
+        Minecraft.getInstance().setScreen(new GuidePageScreen(parent, nodeKey));
+    }
+
+    @Override
+    protected void init() {
+        ClientModel m = ClientProgress.model();
+        node = m == null ? null : m.nodesByKey.get(nodeKey);
+        if (node != null) {
+            ClientModel.Chapter chapter = m.chapterOf.get(nodeKey);
+            chapterTitle = chapter == null ? "" : chapter.title.getString();
+            chapterId = chapter == null ? "" : chapter.id;
+        }
+        pageW = Math.min(460, width - 40);
+        pageH = height - 48;
+        pageX = (width - pageW) / 2;
+        pageY = 20;
+        contentTop = pageY + 40;
+        contentBottom = pageY + pageH - 12;
+        int bw = Ui.textWidth(font, Component.translatable("screen.kuronami_quest_tree.page_tree")) + 2 * Ui.S2;
+        addRenderableWidget(Button.builder(Component.translatable("screen.kuronami_quest_tree.page_tree"),
+                b -> ProgressScreen.openAt(GuideLinks.pageTarget(nodeKey)))
+                .bounds(pageX + pageW - bw - 8, pageY + 8, bw, 16).build());
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        hoverStack = ItemStack.EMPTY;
+        clicks.clear();
+        renderBackground(g, mouseX, mouseY, partialTick);
+        g.fill(pageX, pageY, pageX + pageW, pageY + pageH, 0xee1b1b20);
+        g.fill(pageX, pageY, pageX + pageW, pageY + 1, 0xff777777);
+        g.fill(pageX, pageY + pageH - 1, pageX + pageW, pageY + pageH, 0xff777777);
+        Ui.text(g, font, node == null ? Component.literal(nodeKey) : node.title, pageX + 8, pageY + 9, Ui.TEXT);
+        if (!chapterTitle.isEmpty()) {
+            Ui.text(g, font, chapterTitle, pageX + 8, pageY + 22, Ui.DIM);
+        }
+        g.enableScissor(contentTop > 0 ? pageX + 2 : 0, contentTop, pageX + pageW - 2, contentBottom);
+        int y = drawBody(g, mouseX, mouseY, contentTop - scroll);
+        g.disableScissor();
+        maxScroll = Math.max(0, y - contentBottom);
+        scroll = Mth.clamp(scroll, 0, maxScroll);
+        if (hoverStack != null && !hoverStack.isEmpty()) {
+            g.renderTooltip(font, hoverStack, mouseX, mouseY);
+        }
+    }
+
+    /** Draws tokens and records click areas; returns the y just below the last line. */
+    private int drawBody(GuiGraphics g, int mouseX, int mouseY, int startY) {
+        if (node == null) {
+            return startY;
+        }
+        int x = pageX + 8;
+        int w = pageW - 16;
+        int y = startY;
+        for (FtbText.Line line : node.description) {
+            if (line.blank()) {
+                y += 6;
+                continue;
+            }
+            int cx = x;
+            boolean block = false;
+            for (FtbText.Token token : line.tokens()) {
+                if (token.kind() == FtbText.Token.Kind.RECIPE_EMBED) {
+                    if (cx > x) {
+                        y += 12;
+                        cx = x;
+                    }
+                    y += embed(g, token, x, y, mouseX, mouseY);
+                    block = true;
+                    continue;
+                }
+                if (token.kind() == FtbText.Token.Kind.ITEM || token.kind() == FtbText.Token.Kind.ENTITY) {
+                    ItemStack stack = token.kind() == FtbText.Token.Kind.ENTITY
+                            ? entityIcon(token.target()) : itemStack(token.target());
+                    if (!stack.isEmpty()) {
+                        if (cx + 18 > x + w) {
+                            cx = x;
+                            y += 12;
+                        }
+                        g.renderItem(stack, cx, y);
+                        if (hit(mouseX, mouseY, cx, y, 16, 16)) {
+                            hoverStack = stack;
+                        }
+                        ItemStack it = stack;
+                        clicks.add(new Click(cx, y, 16, 16, () -> showRecipes(it), stack));
+                        cx += 18;
+                        continue;
+                    }
+                }
+                boolean link = token.kind() != FtbText.Token.Kind.TEXT;
+                String text = token.text();
+                int room = Math.max(1, x + w - cx);
+                List<net.minecraft.util.FormattedCharSequence> parts = font.split(Component.literal(text), room);
+                for (int i = 0; i < parts.size(); i++) {
+                    if (i > 0) {
+                        cx = x;
+                        y += 12;
+                    }
+                    int tw = font.width(parts.get(i));
+                    Ui.text(g, font, parts.get(i), cx, y, link ? Ui.ACCENT : Ui.TEXT);
+                    if (link) {
+                        FtbText.Token.Kind kind = token.kind();
+                        String target = token.target();
+                        clicks.add(new Click(cx, y - 1, Math.max(1, tw), 11,
+                                () -> activate(kind, target), ItemStack.EMPTY));
+                    }
+                    cx += tw;
+                }
+            }
+            if (!block) {
+                y += 12;
+            }
+        }
+        return y;
+    }
+
+    private int embed(GuiGraphics g, FtbText.Token token, int x, int y, int mouseX, int mouseY) {
+        ResourceLocation id = ResourceLocation.tryParse(token.target());
+        GuideRecipe model = id == null ? null : GuideRecipeView.resolve(id).orElse(null);
+        if (model == null) {
+            Ui.text(g, font, token.target(), x, y, Ui.ACCENT);
+            clicks.add(new Click(x, y - 1, Math.max(1, Ui.textWidth(font, token.target())), 11,
+                    () -> activate(FtbText.Token.Kind.RECIPE, token.target()), ItemStack.EMPTY));
+            return 16;
+        }
+        for (GuideRecipeView.Hit hit : GuideRecipeView.draw(g, font, model, x, y, 16,
+                mouseX, mouseY, contentTop, contentBottom)) {
+            if (hit.viewer()) {
+                ItemStack stack = itemStack(hit.item());
+                if (!stack.isEmpty()) {
+                    if (hit(mouseX, mouseY, hit.x(), hit.y(), hit.w(), hit.h())) {
+                        hoverStack = stack;
+                    }
+                    ItemStack it = stack;
+                    clicks.add(new Click(hit.x(), hit.y(), hit.w(), hit.h(), () -> showRecipes(it), stack));
+                }
+            } else {
+                String recipe = hit.recipe();
+                clicks.add(new Click(hit.x(), hit.y(), hit.w(), hit.h(),
+                        () -> activate(FtbText.Token.Kind.RECIPE, recipe), ItemStack.EMPTY));
+            }
+        }
+        return Math.max(16, GuideRecipeLayout.height(model, 16, 2)) + 4;
+    }
+
+    private static boolean hit(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private void activate(FtbText.Token.Kind kind, String target) {
+        if (kind == FtbText.Token.Kind.QUEST) {
+            ProgressScreen.openAt(GuideLinks.resolveQuestTarget(target, chapterId));
+        } else if (kind == FtbText.Token.Kind.RECIPE) {
+            ResourceLocation id = ResourceLocation.tryParse(target);
+            ItemStack stack = id == null ? ItemStack.EMPTY
+                    : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).map(ItemStack::new)
+                            .orElse(ItemStack.EMPTY);
+            if (!stack.isEmpty()) {
+                showRecipes(stack);
+            }
+        } else if (kind == FtbText.Token.Kind.OPEN_URL && (target.startsWith("http://") || target.startsWith("https://"))) {
+            net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, target);
+        }
+    }
+
+    private static void showRecipes(ItemStack stack) {
+        RecipeViewer viewer = RecipeViewer.Holder.get();
+        if (viewer != null && !stack.isEmpty()) {
+            viewer.showRecipes(stack);
+        }
+    }
+
+    private static ItemStack itemStack(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl == null) {
+            return ItemStack.EMPTY;
+        }
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(rl).map(ItemStack::new).orElse(ItemStack.EMPTY);
+    }
+
+    private static ItemStack entityIcon(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl == null) {
+            return ItemStack.EMPTY;
+        }
+        var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(rl).orElse(null);
+        if (type == null) {
+            return ItemStack.EMPTY;
+        }
+        var egg = net.minecraft.world.item.SpawnEggItem.byId(type);
+        return new ItemStack(egg != null ? egg : net.minecraft.world.item.Items.SPAWNER);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (button != 0) {
+            return false;
+        }
+        for (Click click : clicks) {
+            if (hit((int) mouseX, (int) mouseY, click.x(), click.y(), click.w(), click.h())) {
+                click.action().run();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+        scroll = Mth.clamp(scroll - (int) Math.round(deltaY * 12), 0, maxScroll);
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            if (parent != null) {
+                Minecraft.getInstance().setScreen(parent);
+            } else {
+                ProgressScreen.openAt(GuideLinks.pageTarget(nodeKey));
+            }
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+}

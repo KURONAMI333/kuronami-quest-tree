@@ -102,6 +102,8 @@ public final class ClientConfig {
     public static boolean pinnedExcludeFlexible = true;
     /** The quest book button above the player preview in the survival inventory (2026-10-22). */
     public static boolean inventoryButton = true;
+    /** Whether the guide key works over an item in JEI, EMI, REI or an inventory; the key itself is rebindable. */
+    public static boolean guideFromViewer = true;
     /** Screen text scale: separate from Minecraft's GUI scale (2026-10-22). */
     public static float textScale = 1f;
     /** White-on-black text and stronger marks over any resource pack palette (2026-10-22). */
@@ -157,6 +159,7 @@ public final class ClientConfig {
                 autoPin = bool(o, "auto_pin", autoPin);
                 pinnedExcludeFlexible = bool(o, "pinned_exclude_flexible", pinnedExcludeFlexible);
                 inventoryButton = bool(o, "inventory_button", inventoryButton);
+                guideFromViewer = bool(o, "guide_from_viewer", guideFromViewer);
                 if (o.has("text_scale") && o.get("text_scale").isJsonPrimitive() && o.get("text_scale").getAsJsonPrimitive().isNumber()) {
                     textScale = net.minecraft.util.Mth.clamp(o.get("text_scale").getAsFloat(), 0.8f, 1.2f);
                 }
@@ -294,6 +297,11 @@ public final class ClientConfig {
         return inventoryButton;
     }
 
+    public static boolean guideFromViewer() {
+        ensureLoaded();
+        return guideFromViewer;
+    }
+
     public static float textScale() {
         ensureLoaded();
         return textScale;
@@ -396,6 +404,7 @@ public final class ClientConfig {
             o.addProperty("auto_pin", autoPin);
             o.addProperty("pinned_exclude_flexible", pinnedExcludeFlexible);
             o.addProperty("inventory_button", inventoryButton);
+            o.addProperty("guide_from_viewer", guideFromViewer);
             o.addProperty("text_scale", textScale);
             o.addProperty("high_contrast", highContrast);
             o.addProperty("theme", theme);

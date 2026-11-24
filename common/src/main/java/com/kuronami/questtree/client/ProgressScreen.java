@@ -331,7 +331,7 @@ public class ProgressScreen extends Screen {
         return !query.isBlank();
     }
 
-    /** Title, task targets and reward item names, in the player's language, case-insensitive. */
+    /** Titles, task and reward names, and the description's flat body text, in the player's language, case-insensitive. */
     private void refreshMatches(ClientModel m) {
         if (query.equals(matchedFor) && m == matchedModel && cachedFor == matchedProgress) {
             return;
@@ -457,7 +457,7 @@ public class ProgressScreen extends Screen {
                 return true;
             }
         }
-        return false;
+        return GuideSearch.descriptionMatches(n.descriptionText, q);
     }
 
     /** Enter: the next match (in the open chapter first, then across chapters), centred and selected. */
@@ -2423,6 +2423,10 @@ public class ProgressScreen extends Screen {
             button(g, label, x, y, bw, 0, true, mouseX, mouseY, () -> GuidePages.open(this, n.guidePage));
             y += BTN + 4;
         }
+        Component page = Component.translatable("screen.kuronami_quest_tree.open_page");
+        int pageW = Math.min(w, Ui.textWidth(font, page) + 2 * Ui.S2);
+        button(g, page, x, y, pageW, 0, true, mouseX, mouseY, () -> GuidePageScreen.open(this, n.key));
+        y += BTN + 4;
         TeamStatus.Mark mark = TeamStatus.mark(ClientTeam.view().inTeam(), state, p, n.key);
         if (mark != TeamStatus.Mark.NONE) {
             // one short line, not a sentence: the shared quest says who holds it (2026-10-21)
@@ -4325,6 +4329,16 @@ public class ProgressScreen extends Screen {
             int cx = x;
             boolean lastImage = false;
             for (FtbText.Token token : line.tokens()) {
+                if (token.kind() == FtbText.Token.Kind.RECIPE_EMBED) {
+                    if (cx > x) {
+                        y += 12;
+                        cx = x;
+                    }
+                    y += embeddedRecipe(g, token, x, y, w, contentTop, contentBottom);
+                    cx = x;
+                    lastImage = true;
+                    continue;
+                }
                 if (token.kind() == FtbText.Token.Kind.IMAGE) {
                     if (cx > x) {
                         y += 12;
@@ -4453,6 +4467,52 @@ public class ProgressScreen extends Screen {
         return new ItemStack(egg != null ? egg : net.minecraft.world.item.Items.SPAWNER);
     }
 
+    /**
+     * Draws an {@code {embed:}} recipe inline. An unknown id, or a recipe the client cannot read, falls back to the old
+     * viewer link so the reader still gets somewhere, instead of a blank slot row (2026-11-24).
+     */
+    private int embeddedRecipe(GuiGraphics g, FtbText.Token token, int x, int y, int w, int contentTop, int contentBottom) {
+        ResourceLocation id = ResourceLocation.tryParse(token.target());
+        GuideRecipe model = id == null ? null : GuideRecipeView.resolve(id).orElse(null);
+        if (model == null) {
+            String label = token.target();
+            if (y + 10 > contentTop && y < contentBottom) {
+                Ui.text(g, font, label, x, y, Ui.ACCENT);
+                buttons.add(new Button(x, y - 1, Math.max(1, Ui.textWidth(font, label)), 11,
+                        () -> descriptionLink(FtbText.Token.Kind.RECIPE, token.target())));
+            }
+            return 16;
+        }
+        int slot = 16;
+        int used = Math.max(slot, GuideRecipeLayout.height(model, slot, 2));
+        if (y + used <= contentTop || y >= contentBottom) {
+            return used + 4;
+        }
+        for (GuideRecipeView.Hit hit : GuideRecipeView.draw(g, font, model, x + 2, y, slot,
+                lastMouseX, lastMouseY, contentTop, contentBottom)) {
+            if (lastMouseX >= hit.x() && lastMouseX < hit.x() + hit.w()
+                    && lastMouseY >= hit.y() && lastMouseY < hit.y() + hit.h()) {
+                if (hit.viewer()) {
+                    ItemStack stack = itemStack(hit.item());
+                    if (!stack.isEmpty()) {
+                        hoverStack = stack;
+                    }
+                }
+            }
+            String item = hit.item();
+            String link = hit.recipe();
+            boolean viewer = hit.viewer();
+            buttons.add(new Button(hit.x(), hit.y(), hit.w(), hit.h(), () -> {
+                if (viewer) {
+                    showRecipes(itemStack(item));
+                } else {
+                    descriptionLink(FtbText.Token.Kind.RECIPE, link);
+                }
+            }));
+        }
+        return used + 4;
+    }
+
     private void showRecipes(ItemStack stack) {
         RecipeViewer viewer = RecipeViewer.Holder.get();
         if (viewer != null) {
@@ -4469,13 +4529,8 @@ public class ProgressScreen extends Screen {
             }
             case QUEST -> {
                 ClientModel m = model();
-                if (m != null && !m.nodesByKey.containsKey(target)) {
-                    ClientModel.Chapter c = selected == null ? null : m.chapterOf.get(selected);
-                    if (c != null) {
-                        target = c.id + "/" + target;
-                    }
-                }
-                goTo(target);
+                ClientModel.Chapter c = m == null || selected == null ? null : m.chapterOf.get(selected);
+                goTo(GuideLinks.resolveQuestTarget(target, c == null ? "" : c.id));
             }
             case RECIPE -> {
                 ResourceLocation id = ResourceLocation.tryParse(target);

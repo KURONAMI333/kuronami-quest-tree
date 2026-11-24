@@ -90,8 +90,9 @@ Description markup (colours, links, images) is in [_docs/DESCRIPTION_TEXT.md](_d
 |---|---|
 | **K** | Open or close the screen |
 | **J** | Show or hide pinned quests at the side of the game screen |
+| **G** | Over an item in a recipe viewer or inventory, open that item's guide page |
 
-Both can be rebound in Controls.
+All three can be rebound in Controls. The quest search also searches description text.
 
 ## Experience sources
 

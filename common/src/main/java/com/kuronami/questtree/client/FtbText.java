@@ -18,7 +18,8 @@ import net.minecraft.network.chat.Component;
  * {@code {open_url:url label}}, {@code {quest:chapter/node label}} and {@code {recipe:namespace:item label}},
  * plus an inline item token: {@code {item:namespace:item}} / {@code {item:namespace:item 4}}.
  * A token this parser does not know stays in the text as written, so a pack that uses a newer ftb-quests token loses
- * nothing (2026-10-21).
+ * nothing (2026-10-21). The guidebook adds {@code {embed:namespace:recipe}}: a recipe drawn in the description itself,
+ * where {@code {recipe:}} stays an external-viewer link.
  */
 final class FtbText {
 
@@ -33,7 +34,7 @@ final class FtbText {
      */
     record Token(Kind kind, String text, String target, int width, int height, int count) {
         enum Kind {
-            TEXT, IMAGE, OPEN_URL, QUEST, RECIPE, ITEM, ENTITY
+            TEXT, IMAGE, OPEN_URL, QUEST, RECIPE, ITEM, ENTITY, RECIPE_EMBED
         }
 
         static Token text(String text) {
@@ -55,6 +56,11 @@ final class FtbText {
         static Token entity(String target) {
             return new Token(Kind.ENTITY, "", target, 0, 0, 1);
         }
+
+        /** An embedded recipe: {@code target} is a recipe id, drawn inline instead of opening a viewer. */
+        static Token embed(String target) {
+            return new Token(Kind.RECIPE_EMBED, "", target, 0, 0, 1);
+        }
     }
 
     /** One source line. A blank line is a paragraph break, not an empty drawing line. */
@@ -62,7 +68,8 @@ final class FtbText {
         boolean blank() {
             for (Token t : tokens) {
                 if (t.kind() == Token.Kind.IMAGE || t.kind() == Token.Kind.ITEM
-                        || t.kind() == Token.Kind.ENTITY || !t.text().isBlank()) {
+                        || t.kind() == Token.Kind.ENTITY || t.kind() == Token.Kind.RECIPE_EMBED
+                        || !t.text().isBlank()) {
                     return false;
                 }
             }
@@ -421,6 +428,10 @@ final class FtbText {
         }
         if (body.startsWith("recipe:")) {
             return link(Token.Kind.RECIPE, "recipe:", body.substring("recipe:".length()));
+        }
+        if (body.startsWith("embed:")) {
+            String id = body.substring("embed:".length()).strip();
+            return ITEM_TARGET.matcher(id).matches() ? Token.embed(id) : null;
         }
         return null;
     }

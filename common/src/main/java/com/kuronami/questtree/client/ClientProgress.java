@@ -499,7 +499,9 @@ public final class ClientProgress {
      * opens the quest that wants that item; with no such quest the key is left alone.
      */
     public static boolean onScreenKey(net.minecraft.client.gui.screens.Screen screen, int key, int scan) {
-        if (screen instanceof ProgressScreen || !OPEN_KEY.matches(key, scan) || sync.model() == null) {
+        boolean guide = BookKeys.GUIDE_FROM_VIEWER.matches(key, scan) && ClientConfig.guideFromViewer();
+        if (screen instanceof ProgressScreen || screen instanceof GuidePageScreen
+                || (!OPEN_KEY.matches(key, scan) && !guide) || sync.model() == null) {
             return false;
         }
         // a key typed into a text field is a letter, not a shortcut (the creative search, an anvil, the viewer's search)
@@ -525,7 +527,12 @@ public final class ClientProgress {
         if (quest == null) {
             return false;
         }
-        ProgressScreen.openAt(quest);
+        if (guide) {
+            // the same item, but the reading view rather than the map: G over an item opens its guide page
+            GuidePageScreen.open(null, quest);
+        } else {
+            ProgressScreen.openAt(quest);
+        }
         return true;
     }
 

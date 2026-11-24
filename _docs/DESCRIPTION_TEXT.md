@@ -29,6 +29,16 @@ The target cannot contain spaces; the display text can.
 "description": "Materials: {recipe:minecraft:iron_ingot Iron ingot}. Next: {quest:two/iron The Iron Age}."
 ```
 
+## Embedded recipes
+
+`{embed:<recipe id>}` draws a recipe in the description instead of linking to a viewer. It takes a whole line; shaped and shapeless crafting keep their grid, and smelting, blasting, smoking and campfire cooking draw an input and a result. Hovering a slot shows the item tooltip and clicking it opens that item's recipes. A recipe type the book cannot lay out becomes an item row with a "Open in recipe viewer" link. An unknown id falls back to the `{recipe:}` link. No recipe viewer is required to read the slots.
+
+```json
+"description": "Smelt it:\n{embed:minecraft:iron_ingot}"
+```
+
+Writing a chapter from one manuscript for both the game and the web is described in [GUIDEBOOK_SOURCE.md](GUIDEBOOK_SOURCE.md).
+
 ## Inline items
 
 `{item:<id>}` draws the item's icon in the sentence, and hovering it shows the vanilla item tooltip (name, line, mod). Click it to open its recipes when JEI / REI / EMI is installed.

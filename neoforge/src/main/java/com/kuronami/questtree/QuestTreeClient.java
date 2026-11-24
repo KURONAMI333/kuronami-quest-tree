@@ -36,6 +36,7 @@ public final class QuestTreeClient {
             event.register(com.kuronami.questtree.client.BookKeys.ZOOM_OUT);
             event.register(com.kuronami.questtree.client.BookKeys.ZOOM_RESET);
             event.register(com.kuronami.questtree.client.BookKeys.INFO);
+            event.register(com.kuronami.questtree.client.BookKeys.GUIDE_FROM_VIEWER);
             event.register(com.kuronami.questtree.client.BookKeys.NEXT_CHAPTER);
             event.register(com.kuronami.questtree.client.BookKeys.PREV_CHAPTER);
             event.register(com.kuronami.questtree.client.BookKeys.UNDO);

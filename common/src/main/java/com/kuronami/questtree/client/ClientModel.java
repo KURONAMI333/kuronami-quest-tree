@@ -448,6 +448,8 @@ public final class ClientModel {
         /** An entity face icon ({@code icon.type = "entity"}), or null. */
         public final ResourceLocation iconEntity;
         public final List<FtbText.Line> description;
+        /** The resolved markup before parsing, so the guide search can read the body text without rebuilding it. */
+        public final String descriptionText;
 
         Node(ClientModel m, Chapter ch, String id, JsonObject o) {
             this.id = id;
@@ -611,6 +613,7 @@ public final class ClientModel {
                     return c == null ? null : FtbText.componentMarkup(c);
                 });
             }
+            this.descriptionText = d == null ? "" : d;
             this.description = d == null ? List.of() : FtbText.descriptionLines(d);
             double scale = o.has("icon_scale") && o.get("icon_scale").isJsonPrimitive()
                     && o.get("icon_scale").getAsJsonPrimitive().isNumber() ? o.get("icon_scale").getAsDouble() : 1;

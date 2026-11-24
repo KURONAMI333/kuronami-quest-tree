@@ -35,6 +35,7 @@ public class QuestTreeClient implements ClientModInitializer {
                 com.kuronami.questtree.client.BookKeys.ZOOM_OUT,
                 com.kuronami.questtree.client.BookKeys.ZOOM_RESET,
                 com.kuronami.questtree.client.BookKeys.INFO,
+                com.kuronami.questtree.client.BookKeys.GUIDE_FROM_VIEWER,
                 com.kuronami.questtree.client.BookKeys.NEXT_CHAPTER,
                 com.kuronami.questtree.client.BookKeys.PREV_CHAPTER,
                 com.kuronami.questtree.client.BookKeys.UNDO,

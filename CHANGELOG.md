@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — guidebook
+
+- Descriptions can embed a recipe with `{embed:<recipe id>}`; the existing `{recipe:}` link stays an external-viewer link. Crafting grids and furnace-family recipes are drawn as slots, with an item row and viewer link for other types.
+- Quest search also matches the flat text of descriptions, including Japanese substrings.
+- The G key (rebindable in Controls, toggle in the client settings) opens the guide page of an item hovered in JEI, EMI or REI, or in an inventory.
+- A node's details have a "Read page" button; the page returns to the same node in the tree, and its quest links open other nodes.
+- A Markdown manuscript can be converted into a KQT chapter, its language file and a static web page; the design and a worked example are in `_docs/GUIDEBOOK_SOURCE.md`.
+
 ## 1.0.0
 
 - First release.
