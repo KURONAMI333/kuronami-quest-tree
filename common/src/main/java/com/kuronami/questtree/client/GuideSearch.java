@@ -1,5 +1,6 @@
 package com.kuronami.questtree.client;
 
+import java.text.Normalizer;
 import java.util.Locale;
 
 /**
@@ -44,7 +45,12 @@ final class GuideSearch {
             }
             out.append(Character.isWhitespace(c) ? ' ' : c);
         }
-        return out.toString().strip().toLowerCase(Locale.ROOT);
+        return normalizeQuery(out.toString());
+    }
+
+    /** NFKC folds full-width letters and spaces before the lower-casing both sides of a search use. */
+    static String normalizeQuery(String raw) {
+        return Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFKC).strip().toLowerCase(Locale.ROOT);
     }
 
     /** Link tokens search by their visible label; every other token is markup, not text. */
@@ -59,11 +65,12 @@ final class GuideSearch {
         return null;
     }
 
-    /** Whether the query is a substring of the description's visible text. */
-    static boolean descriptionMatches(String raw, String lowerQuery) {
-        if (lowerQuery == null || lowerQuery.isEmpty()) {
+    /** Whether the query is a substring of the description's visible text, folding width and case on both sides. */
+    static boolean descriptionMatches(String raw, String query) {
+        String needle = normalizeQuery(query);
+        if (needle.isEmpty()) {
             return true;
         }
-        return flatten(raw).contains(lowerQuery);
+        return flatten(raw).contains(needle);
     }
 }

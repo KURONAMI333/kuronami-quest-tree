@@ -40,4 +40,12 @@ class GuideSearchTest {
     void anEmptyQueryMatchesEverything() {
         assertTrue(GuideSearch.descriptionMatches("anything", ""));
     }
+
+    @Test
+    void fullWidthQueryAndDescriptionMatchAfterNfkc() {
+        assertTrue(GuideSearch.descriptionMatches("これはｉｒｏｎです", "iron"));
+        assertTrue(GuideSearch.descriptionMatches("IRON", "ｉｒON"));
+        assertEquals("これはironです", GuideSearch.flatten("これはｉｒｏｎです"));
+        assertTrue(GuideSearch.descriptionMatches("鉄 インゴット", "　鉄　インゴット　"));
+    }
 }

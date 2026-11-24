@@ -345,7 +345,7 @@ public class ProgressScreen extends Screen {
         if (!searching()) {
             return;
         }
-        String q = query.toLowerCase(java.util.Locale.ROOT).trim();
+        String q = GuideSearch.normalizeQuery(query);
         for (ClientModel.Chapter c : m.chapters) {
             if (ClientProgress.chapterHidden(c.id)) {
                 continue;
