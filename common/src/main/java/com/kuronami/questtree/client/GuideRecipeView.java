@@ -3,6 +3,7 @@ package com.kuronami.questtree.client;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -57,6 +59,28 @@ public final class GuideRecipeView {
                     ingredients.isEmpty() ? "" : ingredients.get(0), result));
         }
         return Optional.of(GuideRecipe.fallback(id.toString(), ingredients, result));
+    }
+
+    /** The ingredients and result of an embedded recipe, as item ids for the G-key page index. */
+    public static Collection<String> recipeItems(String id) {
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        if (key == null) {
+            return List.of();
+        }
+        return resolve(key).map(recipe -> {
+            List<String> out = new ArrayList<>();
+            for (List<String> row : recipe.grid()) {
+                for (String item : row) {
+                    if (!item.isEmpty()) {
+                        out.add(item);
+                    }
+                }
+            }
+            if (!recipe.result().isEmpty()) {
+                out.add(recipe.result());
+            }
+            return out;
+        }).orElse(List.of());
     }
 
     private static boolean isCooking(RecipeType<?> type) {
@@ -111,12 +135,13 @@ public final class GuideRecipeView {
             int arrowX = x + recipe.cols() * (slot + gap);
             int arrowY = y + (GuideRecipeLayout.height(recipe, slot, gap) - font.lineHeight) / 2;
             if (arrowY + font.lineHeight > contentTop && arrowY < contentBottom) {
-                g.drawString(font, ">", arrowX, arrowY, 0xffffffff);
+                g.drawString(font, Component.translatable("screen.kuronami_quest_tree.recipe_arrow").getString(),
+                        arrowX, arrowY, 0xffffffff);
             }
         }
-        if (recipe.kind() == GuideRecipe.Kind.FALLBACK) {
+        if (recipe.kind() == GuideRecipe.Kind.FALLBACK && RecipeViewer.Holder.get() != null) {
             int linkY = y + GuideRecipeLayout.height(recipe, slot, gap) + 2;
-            String label = "Open in recipe viewer";
+            String label = Component.translatable("screen.kuronami_quest_tree.open_recipe_viewer").getString();
             if (linkY + font.lineHeight > contentTop && linkY < contentBottom) {
                 int w = font.width(label);
                 g.drawString(font, label, x, linkY, 0xff55aaff);
