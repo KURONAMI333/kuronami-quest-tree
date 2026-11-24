@@ -4,10 +4,17 @@ import com.kuronami.questtree.CommonClass;
 import com.kuronami.questtree.network.ActionPayload;
 import com.kuronami.questtree.progress.PlayerProgress;
 import com.kuronami.questtree.server.ProgressService;
+import com.mojang.authlib.GameProfile;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Zombie;
@@ -20,6 +27,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.UUID;
+
 /** Uses the test data pack under {@code data/kuronami_quest_tree_gametest/progression/}. */
 @GameTestHolder("kuronami_quest_tree")
 @PrefixGameTestTemplate(false)
@@ -31,8 +40,25 @@ public final class QuestTreeGameTests {
     private static final String T = "kuronami_quest_tree_gametest:types/";
     private static final BlockPos POS = new BlockPos(1, 1, 1);
 
+    /**
+     * A plain ServerPlayer with a real (embedded) connection. GameTest's own mock player is an anonymous ServerPlayer
+     * subclass; KQT treats subclasses as machine stand-ins and gives them no progress record (FakePlayers), which made
+     * every GameTest fail. The test side creates the exact class a person has, so nothing in the game changes.
+     */
+    private static ServerPlayer realPlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        GameProfile profile = new GameProfile(UUID.randomUUID(), "test-mock-player");
+        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
+        ServerPlayer p = new ServerPlayer(server, level, cookie.gameProfile(), cookie.clientInformation());
+        Connection connection = new Connection(PacketFlow.SERVERBOUND);
+        new EmbeddedChannel(connection);
+        server.getPlayerList().placeNewPlayer(connection, p, cookie);
+        return p;
+    }
+
     private static ServerPlayer player(GameTestHelper helper) {
-        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        ServerPlayer p = realPlayer(helper);
         p.setGameMode(GameType.SURVIVAL);
         Vec3 at = Vec3.atCenterOf(helper.absolutePos(POS));
         p.moveTo(at.x, at.y, at.z);
@@ -446,7 +472,7 @@ public final class QuestTreeGameTests {
     /** An observation task needs the target under the crosshair for its ticks in a row; looking away resets the run. */
     @GameTest(template = "empty3x3x3")
     public static void observationTask(GameTestHelper helper) {
-        ServerPlayer p = helper.makeMockServerPlayerInLevel();
+        ServerPlayer p = realPlayer(helper);
         p.setGameMode(GameType.SURVIVAL);
         BlockPos stone = new BlockPos(1, 2, 1);
         helper.setBlock(stone, Blocks.STONE);
