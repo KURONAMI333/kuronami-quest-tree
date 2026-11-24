@@ -11,16 +11,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GuideLinksTest {
 
     @Test
-    void pageReturnTargetIsTheNodeItWasOpenedFrom() {
+    void nodeToPageAndBackLandsOnTheNodeItWasOpenedFrom() {
         String node = "guide:intro/forge";
-        String pageLink = "{quest:" + node + " Read}";
-        FtbText.Token token = FtbText.descriptionLines(pageLink).stream()
+        String treeLink = "{quest:" + node + " forge}";
+        FtbText.Token fromTree = FtbText.descriptionLines(treeLink).stream()
                 .flatMap(line -> line.tokens().stream())
                 .filter(t -> t.kind() == FtbText.Token.Kind.QUEST)
                 .findFirst().orElseThrow();
-        assertEquals(node, token.target());
-        assertEquals(node, GuideLinks.pageTarget(token.target()));
-        assertEquals(node, GuideLinks.resolveQuestTarget(GuideLinks.pageTarget(node), null));
+        String pageNode = GuideLinks.pageTarget(fromTree.target());
+        assertEquals(node, pageNode);
+        String pageLink = "{quest:" + GuideLinks.pageTarget(pageNode) + " Back to tree}";
+        FtbText.Token fromPage = FtbText.descriptionLines(pageLink).stream()
+                .flatMap(line -> line.tokens().stream())
+                .filter(t -> t.kind() == FtbText.Token.Kind.QUEST)
+                .findFirst().orElseThrow();
+        assertEquals(node, GuideLinks.resolveQuestTarget(fromPage.target(), "guide:intro"));
+        assertEquals(node, fromTree.target());
     }
 
     @Test

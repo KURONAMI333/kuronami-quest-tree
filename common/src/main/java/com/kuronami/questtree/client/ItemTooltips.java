@@ -26,6 +26,8 @@ public final class ItemTooltips {
 
     private static final Map<String, List<Want>> BY_ITEM = new HashMap<>();
     private static final List<Want> BY_TAG = new ArrayList<>();
+    /** Items named in a description ({@code {item:}} or {@code {embed:}}) to the page that explains them. */
+    private static final Map<String, String> GUIDE_BY_ITEM = new HashMap<>();
     private static Object builtFor;
     private static Object builtRules;
     private static int builtPins = -1;
@@ -118,7 +120,7 @@ public final class ItemTooltips {
                 return w.node;
             }
         }
-        return null;
+        return GUIDE_BY_ITEM.get(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
     /**
@@ -163,5 +165,27 @@ public final class ItemTooltips {
         }
         // pinned quests first
         BY_ITEM.values().forEach(l -> l.sort((a, b) -> Boolean.compare(Pins.has(b.node), Pins.has(a.node))));
+        GUIDE_BY_ITEM.clear();
+        ClientModel model = ClientProgress.model();
+        if (model != null) {
+            Map<String, String> questMentions = new HashMap<>();
+            for (ClientModel.Chapter chapter : model.chapters) {
+                boolean reading = !chapter.nodes.isEmpty() && chapter.nodes.values().stream()
+                        .allMatch(n -> n.tasks.isEmpty() && n.rewards.isEmpty());
+                for (ClientModel.Node n : chapter.nodes.values()) {
+                    if (n.descriptionText == null || n.descriptionText.isEmpty()) {
+                        continue;
+                    }
+                    Map<String, String> target = reading ? GUIDE_BY_ITEM : questMentions;
+                    for (String spec : GuideItems.items(n.descriptionText, GuideRecipeView::recipeItems)) {
+                        target.putIfAbsent(spec, n.key);
+                    }
+                }
+            }
+            // a reading page is the item's explanation; a quest that merely mentions it must not take that slot
+            for (var mention : questMentions.entrySet()) {
+                GUIDE_BY_ITEM.putIfAbsent(mention.getKey(), mention.getValue());
+            }
+        }
     }
 }
