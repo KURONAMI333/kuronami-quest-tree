@@ -1,0 +1,7 @@
+{
+  "progression.kqt_guide.intro.title": "工業への入門",
+  "progression.kqt_guide.intro.getting_started.title": "はじめに",
+  "progression.kqt_guide.intro.getting_started.desc": "{item:minecraft:raw_iron} を集め、熔炉で鉄インゴットにします。\n{embed:minecraft:iron_ingot}",
+  "progression.kqt_guide.intro.first_pickaxe.title": "つるはしを作る",
+  "progression.kqt_guide.intro.first_pickaxe.desc": "鉄インゴットを作業台に並べると、つるはしができます。\n{embed:minecraft:iron_pickaxe}\n作ったら {quest:kqt_guide:intro/first_pickaxe この章の先頭} に戻れます。"
+}

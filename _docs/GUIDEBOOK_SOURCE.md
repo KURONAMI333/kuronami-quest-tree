@@ -1,0 +1,76 @@
+---
+name: guidebook-source
+description: How one per-language Markdown manuscript becomes both the in-game KQT chapter (data pack plus lang) and a static web page. Prototype converter and sample under _docs/guidebook_sample/.
+updated: 2026-11-24
+---
+
+# Guidebook source
+
+A guidebook chapter is written once per language as a Markdown file. The converter reads that file and writes two
+outputs from the same text: a KQT progression data pack (chapter JSON plus its language file) and a standalone HTML
+page. The manuscript is the source; both outputs are generated and are not edited by hand.
+
+## Manuscript format
+
+The file starts with a small YAML-like frontmatter block (`key: value` lines between `---` markers):
+
+| Key | Meaning |
+|---|---|
+| `namespace` | Data pack namespace, e.g. `kqt_guide` |
+| `chapter` | Chapter file name and id suffix, e.g. `intro` |
+| `locale` | Minecraft locale name, e.g. `ja_jp` |
+| `title` | Chapter title; a following `# ` heading wins |
+
+Body rules:
+
+- `# Title` sets the chapter title and is not copied into a node.
+- `## <id>: Title` starts a node. `<id>` must match `[a-z0-9_]+`; KQT node ids cannot contain other characters.
+  Everything until the next `##` is that node's description.
+- Lines are joined with `\n`, the separator KQT already uses for description lines. Word wrapping is the game's job.
+- `!recipe[<recipe id>]` becomes `{embed:<recipe id>}`, KQT's inline recipe token. The old `{recipe:}` link is never
+  generated: embedded recipes are the point of this format.
+- `[[<node key>|<label>]]` becomes `{quest:<node key> <label>}`, the tree/page link token. Without a `|` the target is
+  the label. A bare node name is resolved by KQT against the current chapter.
+- `&a` colour codes and `{item:...}` / `{image:...}` tokens may be written directly; they pass through unchanged.
+- Markdown emphasis is deliberately not interpreted. The description renderer reads KQT markup, not CommonMark.
+
+## Outputs
+
+Given `--out <dir>`, the converter writes:
+
+```
+<dir>/game/data/<namespace>/progression/chapters/<chapter>.json
+<dir>/game/data/<namespace>/progression/lang/<locale>.json
+<dir>/web/<namespace>-<chapter>-<locale>.html
+```
+
+The chapter JSON has one node per `##` section with an empty task and reward list: the guidebook is a reading path,
+not a quest line. Nodes are laid out in one row on the map; pack authors can move them in the in-game editor.
+Language keys follow the existing data model:
+
+- `progression.<namespace>.<chapter>.title`
+- `progression.<namespace>.<chapter>.<node>.title`
+- `progression.<namespace>.<chapter>.<node>.desc`
+
+Copy the `game/` tree into a data pack's `data/` folder. The HTML page is self-contained: no scripts, no external CSS,
+no remote images. A recipe marker becomes a labelled block with the recipe id, and a node link becomes an in-page
+anchor to the matching section.
+
+## Running it
+
+```bash
+python3 tools/guidebook_build.py \
+  --source _docs/guidebook_sample/ja_jp/01-intro.md \
+  --out _docs/guidebook_sample/generated
+```
+
+The sample manuscript and the files generated from it are kept under `_docs/guidebook_sample/` as a worked example.
+To add a language, copy the manuscript directory, translate the body and change only `locale` in the frontmatter.
+
+## Why this shape
+
+- One source per language keeps translations independent while the node ids stay identical, so links do not break.
+- Game and web outputs share node ids, so a web link can point at the same section the game shows.
+- The converter uses only the Python standard library; it runs without a Gradle build or a Minecraft client.
+- Inline recipes use the same `{embed:}` token the game renders, so the web preview cannot promise a picture the game
+  does not draw. A recipe type the client cannot lay out falls back to an item row and a recipe-viewer link.

@@ -1,0 +1,26 @@
+{
+  "icon": {
+    "id": "minecraft:book"
+  },
+  "order": 0,
+  "layout": "free",
+  "decorations": [],
+  "defaults": {
+    "shape": "square",
+    "size": 1
+  },
+  "nodes": {
+    "getting_started": {
+      "x": 0,
+      "y": 0,
+      "tasks": [],
+      "rewards": []
+    },
+    "first_pickaxe": {
+      "x": 3,
+      "y": 0,
+      "tasks": [],
+      "rewards": []
+    }
+  }
+}
