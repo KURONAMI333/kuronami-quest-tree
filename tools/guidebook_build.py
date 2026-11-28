@@ -124,11 +124,14 @@ def parse(source: str) -> dict:
         if heading.startswith("##"):
             raise ValueError(f"a section must be '## id: Title': {line}")
         if current is None:
-            if heading:
-                intro.append(heading)
+            intro.append(line)
         elif line:
             current["lines"].append(line)
 
+    while intro and not intro[0]:
+        intro.pop(0)
+    while intro and not intro[-1]:
+        intro.pop()
     if not chapter_title:
         raise ValueError("the chapter needs a title (frontmatter title or a '# ' heading)")
     if not sections:
@@ -151,6 +154,9 @@ def game_data(parsed: dict):
     chapter = meta["chapter"]
     nodes = {}
     lang = {f"progression.{ns}.{chapter}.title": parsed["title"]}
+    if parsed["intro"]:
+        lang[f"progression.{ns}.{chapter}.intro"] = "\n".join(
+            markup_line(line) for line in parsed["intro"])
     for index, section in enumerate(parsed["sections"]):
         node = section["id"]
         nodes[node] = {"x": index * 3, "y": 0, "tasks": [], "rewards": []}
@@ -261,7 +267,8 @@ def web_page(parsed: dict) -> str:
         "  <h1>" + html.escape(parsed["title"]) + "</h1>",
     ]
     for line in parsed["intro"]:
-        parts.append("  <p>" + web_line(line) + "</p>")
+        if line:
+            parts.append("  <p>" + web_line(line) + "</p>")
     for section in parsed["sections"]:
         parts.append('  <h2 id="' + html.escape(section["id"]) + '">' + html.escape(section["title"]) + "</h2>")
         for line in section["lines"]:
@@ -279,13 +286,26 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def merged_lang(path: Path, lang: dict) -> dict:
+    """Chapters of one namespace and locale share a lang file: keep earlier keys, reject conflicting values."""
+    if not path.exists():
+        return lang
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    for key, value in lang.items():
+        if key in previous and previous[key] != value:
+            raise ValueError(f"conflicting lang key {key}: {previous[key]!r} and {value!r}")
+        previous[key] = value
+    return previous
+
+
 def build(source: Path, out: Path) -> dict:
     parsed = parse(source.read_text(encoding="utf-8"))
     meta = parsed["meta"]
     game = out / "game" / "data" / meta["namespace"] / "progression"
     chapter_json, lang = game_data(parsed)
+    lang_path = game / "lang" / (meta["locale"] + ".json")
     write_json(game / "chapters" / (meta["chapter"] + ".json"), chapter_json)
-    write_json(game / "lang" / (meta["locale"] + ".json"), lang)
+    write_json(lang_path, merged_lang(lang_path, lang))
     page = out / "web" / (meta["namespace"] + "-" + meta["chapter"] + "-" + meta["locale"] + ".html")
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(web_page(parsed), encoding="utf-8")

@@ -81,6 +81,42 @@ class GuidebookBuildTest(unittest.TestCase):
         self.assertIn("&lt;tag&gt;", page)
         self.assertNotIn("&a", page)
 
+    def test_two_chapters_share_one_lang_file(self):
+        second = (SOURCE.replace("chapter: intro", "chapter: advanced")
+                  .replace("## getting_started: はじめに", "## advanced_start: 応用"))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            first = out / "first.md"
+            other = out / "second.md"
+            first.write_text(SOURCE, encoding="utf-8")
+            other.write_text(second, encoding="utf-8")
+            gb.build(first, out / "generated")
+            paths = gb.build(other, out / "generated")
+            lang = json.loads(paths["lang"].read_text(encoding="utf-8"))
+        self.assertEqual(lang["progression.kqt_guide.intro.getting_started.title"], "はじめに")
+        self.assertEqual(lang["progression.kqt_guide.advanced.advanced_start.title"], "応用")
+        self.assertEqual(lang["progression.kqt_guide.intro.title"], "工業への入門")
+
+    def test_conflicting_lang_value_is_an_error(self):
+        changed = SOURCE.replace("## getting_started: はじめに", "## getting_started: 別の名前")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            first = out / "first.md"
+            other = out / "second.md"
+            first.write_text(SOURCE, encoding="utf-8")
+            other.write_text(changed, encoding="utf-8")
+            gb.build(first, out / "generated")
+            with self.assertRaisesRegex(ValueError, "conflicting lang key"):
+                gb.build(other, out / "generated")
+
+    def test_intro_keeps_paragraph_breaks_in_game_data(self):
+        source = SOURCE.replace("この章では工具を作ります。", "最初の段落。\n\n次の段落。")
+        parsed = gb.parse(source)
+        self.assertEqual(parsed["intro"], ["最初の段落。", "", "次の段落。"])
+        game, lang = gb.game_data(parsed)
+        self.assertEqual(lang["progression.kqt_guide.intro.intro"], "最初の段落。\n\n次の段落。")
+        self.assertNotIn("<p></p>", gb.web_page(parsed))
+
 
 if __name__ == "__main__":
     unittest.main()
