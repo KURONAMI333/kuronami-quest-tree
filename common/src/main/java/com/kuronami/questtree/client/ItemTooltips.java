@@ -28,7 +28,7 @@ public final class ItemTooltips {
     private static final Map<String, List<Want>> BY_ITEM = new HashMap<>();
     private static final List<Want> BY_TAG = new ArrayList<>();
     /** Items named in a description ({@code {item:}} or {@code {embed:}}) to the page that explains them. */
-    private static final Map<String, String> GUIDE_BY_ITEM = new HashMap<>();
+    private static final Map<String, List<GuideIndex.Ref>> GUIDE_BY_ITEM = new HashMap<>();
     private static Object builtFor;
     private static Object builtRules;
     private static int builtPins = -1;
@@ -137,7 +137,8 @@ public final class ItemTooltips {
                 tags.add(w.node);
             }
         }
-        return GuideIndex.pickFor(id, wants, tags, GUIDE_BY_ITEM, preferGuide);
+        return GuideIndex.pickFor(id, wants, tags, GUIDE_BY_ITEM,
+                ref -> !ClientProgress.chapterHidden(ref.chapter()) && ClientProgress.visible(ref.key()), preferGuide);
     }
 
     /**
@@ -158,12 +159,10 @@ public final class ItemTooltips {
         List<GuideIndex.Page> pages = new ArrayList<>();
         if (model != null) {
             for (ClientModel.Chapter chapter : model.chapters) {
-                boolean hidden = ClientProgress.chapterHidden(chapter.id);
                 boolean reading = !chapter.nodes.isEmpty() && chapter.nodes.values().stream()
                         .allMatch(n -> n.tasks.isEmpty() && n.rewards.isEmpty());
                 for (ClientModel.Node n : chapter.nodes.values()) {
-                    pages.add(new GuideIndex.Page(n.key, n.description, reading,
-                            !hidden && ClientProgress.visible(n.key)));
+                    pages.add(new GuideIndex.Page(n.key, chapter.id, n.description, reading));
                 }
             }
         }
