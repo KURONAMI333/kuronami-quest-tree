@@ -3,7 +3,7 @@
 Quest books and skill trees in one screen, defined by data packs. Imports existing FTB Quests quest books and Pufferfish's Skills trees with one command.
 
 - Minecraft 1.21.1, NeoForge and Fabric
-- Status: 1.0.0. Progress is shared with the team you are in and saved with the world; each player claims their own rewards.
+- Status: 1.1.0. Progress is shared with the team you are in and saved with the world; each player claims their own rewards.
 
 ## Addons
 
