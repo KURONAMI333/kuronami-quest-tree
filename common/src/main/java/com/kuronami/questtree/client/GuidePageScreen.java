@@ -43,10 +43,13 @@ public final class GuidePageScreen extends Screen {
         this.nodeKey = nodeKey;
     }
 
-    /** Opens a node as a page; an unknown or hidden node leaves the current screen alone. */
+    /** Opens a node as a page; an unknown or hidden node and every refusal of the book leave the screen alone. */
     public static void open(Screen parent, String nodeKey) {
         ClientModel m = ClientProgress.model();
         if (m == null || !m.nodesByKey.containsKey(nodeKey) || !ClientProgress.visible(nodeKey)) {
+            return;
+        }
+        if (ProgressScreen.refused()) {
             return;
         }
         Minecraft.getInstance().setScreen(new GuidePageScreen(parent, nodeKey));
@@ -69,8 +72,17 @@ public final class GuidePageScreen extends Screen {
         contentBottom = pageY + pageH - 12;
         int bw = Ui.textWidth(font, Component.translatable("screen.kuronami_quest_tree.page_tree")) + 2 * Ui.S2;
         addRenderableWidget(Button.builder(Component.translatable("screen.kuronami_quest_tree.page_tree"),
-                b -> ProgressScreen.openAt(GuideLinks.pageTarget(nodeKey)))
+                b -> back())
                 .bounds(pageX + pageW - bw - 8, pageY + 8, bw, 16).build());
+    }
+
+    /** The tree button and Escape both return the way the page was opened, keeping the tree's search word. */
+    private void back() {
+        if (parent != null) {
+            Minecraft.getInstance().setScreen(parent);
+        } else {
+            ProgressScreen.openAt(GuideLinks.pageTarget(nodeKey));
+        }
     }
 
     @Override
@@ -88,7 +100,7 @@ public final class GuidePageScreen extends Screen {
         g.enableScissor(contentTop > 0 ? pageX + 2 : 0, contentTop, pageX + pageW - 2, contentBottom);
         int y = drawBody(g, mouseX, mouseY, contentTop - scroll);
         g.disableScissor();
-        maxScroll = Math.max(0, y - contentBottom);
+        maxScroll = GuideScroll.maxScroll(y, scroll, contentBottom);
         scroll = Mth.clamp(scroll, 0, maxScroll);
         if (hoverStack != null && !hoverStack.isEmpty()) {
             g.renderTooltip(font, hoverStack, mouseX, mouseY);
@@ -129,11 +141,9 @@ public final class GuidePageScreen extends Screen {
                             y += 12;
                         }
                         g.renderItem(stack, cx, y);
-                        if (hit(mouseX, mouseY, cx, y, 16, 16)) {
-                            hoverStack = stack;
-                        }
+                        hover(mouseX, mouseY, cx, y, 16, 16, stack);
                         ItemStack it = stack;
-                        clicks.add(new Click(cx, y, 16, 16, () -> showRecipes(it), stack));
+                        addClick(cx, y, 16, 16, () -> showRecipes(it), stack);
                         cx += 18;
                         continue;
                     }
@@ -152,8 +162,8 @@ public final class GuidePageScreen extends Screen {
                     if (link) {
                         FtbText.Token.Kind kind = token.kind();
                         String target = token.target();
-                        clicks.add(new Click(cx, y - 1, Math.max(1, tw), 11,
-                                () -> activate(kind, target), ItemStack.EMPTY));
+                        addClick(cx, y - 1, Math.max(1, tw), 11,
+                                () -> activate(kind, target), ItemStack.EMPTY);
                     }
                     cx += tw;
                 }
@@ -170,8 +180,8 @@ public final class GuidePageScreen extends Screen {
         GuideRecipe model = id == null ? null : GuideRecipeView.resolve(id).orElse(null);
         if (model == null) {
             Ui.text(g, font, token.target(), x, y, Ui.ACCENT);
-            clicks.add(new Click(x, y - 1, Math.max(1, Ui.textWidth(font, token.target())), 11,
-                    () -> activate(FtbText.Token.Kind.RECIPE, token.target()), ItemStack.EMPTY));
+            addClick(x, y - 1, Math.max(1, Ui.textWidth(font, token.target())), 11,
+                    () -> activate(FtbText.Token.Kind.RECIPE, token.target()), ItemStack.EMPTY);
             return 16;
         }
         for (GuideRecipeView.Hit hit : GuideRecipeView.draw(g, font, model, x, y, 16,
@@ -179,16 +189,14 @@ public final class GuidePageScreen extends Screen {
             if (hit.viewer()) {
                 ItemStack stack = itemStack(hit.item());
                 if (!stack.isEmpty()) {
-                    if (hit(mouseX, mouseY, hit.x(), hit.y(), hit.w(), hit.h())) {
-                        hoverStack = stack;
-                    }
+                    hover(mouseX, mouseY, hit.x(), hit.y(), hit.w(), hit.h(), stack);
                     ItemStack it = stack;
-                    clicks.add(new Click(hit.x(), hit.y(), hit.w(), hit.h(), () -> showRecipes(it), stack));
+                    addClick(hit.x(), hit.y(), hit.w(), hit.h(), () -> showRecipes(it), stack);
                 }
             } else {
                 String recipe = hit.recipe();
-                clicks.add(new Click(hit.x(), hit.y(), hit.w(), hit.h(),
-                        () -> activate(FtbText.Token.Kind.RECIPE, recipe), ItemStack.EMPTY));
+                addClick(hit.x(), hit.y(), hit.w(), hit.h(),
+                        () -> activate(FtbText.Token.Kind.RECIPE, recipe), ItemStack.EMPTY);
             }
         }
         return Math.max(16, GuideRecipeLayout.height(model, 16, 2)) + 4;
@@ -196,6 +204,19 @@ public final class GuidePageScreen extends Screen {
 
     private static boolean hit(int mx, int my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** Only a row the scissor shows may be clicked or show its tooltip. */
+    private void addClick(int x, int y, int w, int h, Runnable action, ItemStack stack) {
+        if (GuideScroll.visible(y, h, contentTop, contentBottom)) {
+            clicks.add(new Click(x, y, w, h, action, stack));
+        }
+    }
+
+    private void hover(int mx, int my, int x, int y, int w, int h, ItemStack stack) {
+        if (GuideScroll.visible(y, h, contentTop, contentBottom) && hit(mx, my, x, y, w, h)) {
+            hoverStack = stack;
+        }
     }
 
     private void activate(FtbText.Token.Kind kind, String target) {
@@ -247,7 +268,7 @@ public final class GuidePageScreen extends Screen {
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        if (button != 0) {
+        if (button != 0 || mouseY < contentTop || mouseY >= contentBottom) {
             return false;
         }
         for (Click click : clicks) {
@@ -268,11 +289,7 @@ public final class GuidePageScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
-            if (parent != null) {
-                Minecraft.getInstance().setScreen(parent);
-            } else {
-                ProgressScreen.openAt(GuideLinks.pageTarget(nodeKey));
-            }
+            back();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

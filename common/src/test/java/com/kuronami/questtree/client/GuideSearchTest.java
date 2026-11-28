@@ -2,6 +2,8 @@ package com.kuronami.questtree.client;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -47,5 +49,15 @@ class GuideSearchTest {
         assertTrue(GuideSearch.descriptionMatches("IRON", "ｉｒON"));
         assertEquals("これはironです", GuideSearch.flatten("これはｉｒｏｎです"));
         assertTrue(GuideSearch.descriptionMatches("鉄 インゴット", "　鉄　インゴット　"));
+    }
+
+    @Test
+    void aFullWidthTitleMatchesBothWidthsInTheCachedNodeText() {
+        String text = GuideSearch.nodeSearchText("ＡＴＭ", List.of("鉄インゴット"), List.of("ダイヤモンド"),
+                List.of(), "本文");
+        assertTrue(GuideSearch.matches(text, "ＡＴＭ"));
+        assertTrue(GuideSearch.matches(text, "atm"));
+        assertTrue(text.contains("atm"));
+        assertFalse(GuideSearch.matches(text, "ATM-X"));
     }
 }

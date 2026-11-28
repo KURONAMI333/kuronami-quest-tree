@@ -208,21 +208,26 @@ public class ProgressScreen extends Screen {
      * book already on screen keeps working, as progress keeps counting on the server.
      */
     public static void open() {
-        if (refuseDisabled() || refuseLocked()) {
+        if (refused()) {
             return;
         }
         query = "";
         net.minecraft.client.Minecraft.getInstance().setScreen(new ProgressScreen());
     }
 
+    /** The same gate for every route in, including the guide page opened from a description or the G key. */
+    static boolean refused() {
+        return GuideGate.refuse(ProgressScreen::refuseDisabled, ProgressScreen::refuseLocked);
+    }
+
     /** {@code disable_gui}: the pack turned the book off; every route in (item, key, sidebar) stays closed. */
-    private static boolean refuseDisabled() {
+    static boolean refuseDisabled() {
         ClientModel m = ClientProgress.model();
         return m != null && m.file.disableGui;
     }
 
     /** Tells the player the book is closed, with the same toast and sound everywhere it is refused. */
-    private static boolean refuseLocked() {
+    static boolean refuseLocked() {
         if (!ClientProgress.bookLocked()) {
             return false;
         }
@@ -237,7 +242,7 @@ public class ProgressScreen extends Screen {
 
     /** Opens the screen on one quest (the open key over an item that a quest wants). */
     public static void openAt(String key) {
-        if (refuseDisabled() || refuseLocked()) {
+        if (refused()) {
             return;
         }
         ProgressScreen screen = new ProgressScreen();
@@ -283,7 +288,7 @@ public class ProgressScreen extends Screen {
 
     /** Opens the book at the chapter list only, for a giver whose chapter is not open yet. */
     public static void openRail() {
-        if (refuseDisabled() || refuseLocked()) {
+        if (refused()) {
             return;
         }
         ProgressScreen screen = new ProgressScreen();
@@ -439,25 +444,7 @@ public class ProgressScreen extends Screen {
     }
 
     private static boolean nodeMatches(ClientModel.Node n, String q) {
-        if (n.title.getString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
-            return true;
-        }
-        for (ClientModel.Task t : n.tasks) {
-            if (!t.skipped && t.name().getString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
-                return true;
-            }
-        }
-        for (ItemStack r : n.rewards) {
-            if (r.getHoverName().getString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
-                return true;
-            }
-        }
-        for (ItemStack r : n.choice) {
-            if (r.getHoverName().getString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
-                return true;
-            }
-        }
-        return GuideSearch.descriptionMatches(n.descriptionText, q);
+        return GuideSearch.matches(n.searchText, q);
     }
 
     /** Enter: the next match (in the open chapter first, then across chapters), centred and selected. */

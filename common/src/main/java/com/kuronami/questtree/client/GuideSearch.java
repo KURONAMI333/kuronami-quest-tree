@@ -1,6 +1,7 @@
 package com.kuronami.questtree.client;
 
 import java.text.Normalizer;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -67,10 +68,37 @@ final class GuideSearch {
 
     /** Whether the query is a substring of the description's visible text, folding width and case on both sides. */
     static boolean descriptionMatches(String raw, String query) {
-        String needle = normalizeQuery(query);
-        if (needle.isEmpty()) {
-            return true;
+        return matches(flatten(raw), query);
+    }
+
+    /** The one normalised haystack a node keeps from construction: title, tasks, rewards, choice and body. */
+    static String nodeSearchText(String title, List<String> tasks, List<String> rewards,
+                                 List<String> choice, String descriptionText) {
+        StringBuilder out = new StringBuilder();
+        append(out, title);
+        for (String part : tasks) {
+            append(out, part);
         }
-        return flatten(raw).contains(needle);
+        for (String part : rewards) {
+            append(out, part);
+        }
+        for (String part : choice) {
+            append(out, part);
+        }
+        out.append(flatten(descriptionText));
+        return out.toString();
+    }
+
+    private static void append(StringBuilder out, String raw) {
+        String part = normalizeQuery(raw);
+        if (!part.isEmpty()) {
+            out.append(part).append(' ');
+        }
+    }
+
+    /** Matches a query against a haystack that was already normalised when the model was built. */
+    static boolean matches(String normalisedText, String query) {
+        String needle = normalizeQuery(query);
+        return needle.isEmpty() || normalisedText.contains(needle);
     }
 }

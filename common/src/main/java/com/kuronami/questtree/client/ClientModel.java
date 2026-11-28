@@ -450,6 +450,8 @@ public final class ClientModel {
         public final List<FtbText.Line> description;
         /** The resolved markup before parsing, so the guide search can read the body text without rebuilding it. */
         public final String descriptionText;
+        /** Title, tasks, rewards, choice and body in one normalised string, built once with the model. */
+        public final String searchText;
 
         Node(ClientModel m, Chapter ch, String id, JsonObject o) {
             this.id = id;
@@ -615,6 +617,11 @@ public final class ClientModel {
             }
             this.descriptionText = d == null ? "" : d;
             this.description = d == null ? List.of() : FtbText.descriptionLines(d);
+            this.searchText = GuideSearch.nodeSearchText(title.getString(),
+                    tasks.stream().filter(t -> !t.skipped).map(t -> t.name().getString()).toList(),
+                    rewards.stream().map(r -> r.getHoverName().getString()).toList(),
+                    choice.stream().map(r -> r.getHoverName().getString()).toList(),
+                    descriptionText);
             double scale = o.has("icon_scale") && o.get("icon_scale").isJsonPrimitive()
                     && o.get("icon_scale").getAsJsonPrimitive().isNumber() ? o.get("icon_scale").getAsDouble() : 1;
             this.iconScale = clamp(scale, 0.25, 4);
