@@ -27,6 +27,10 @@ Body rules:
 - `## <id>: Title` starts a node. `<id>` must match `[a-z0-9_]+`; KQT node ids cannot contain other characters.
   Everything until the next `##` is that node's description.
 - Lines are joined with `\n`, the separator KQT already uses for description lines. Word wrapping is the game's job.
+  A blank line between paragraphs is kept as one blank line, which the game draws as a gap; runs of blank lines and
+  blank lines at either end are dropped.
+- Text between the `# Title` and the first `##` is the chapter's lead-in. The game has no chapter-level text, so it
+  opens the first node's description, followed by a blank line; the web page shows it above the first section.
 - `!recipe[<recipe id>]` becomes `{embed:<recipe id>}`, KQT's inline recipe token. The old `{recipe:}` link is never
   generated: embedded recipes are the point of this format.
 - `[[<node key>|<label>]]` becomes `{quest:<node key> <label>}`, the tree/page link token. Without a `|` the target is
@@ -51,6 +55,10 @@ Language keys follow the existing data model:
 - `progression.<namespace>.<chapter>.title`
 - `progression.<namespace>.<chapter>.<node>.title`
 - `progression.<namespace>.<chapter>.<node>.desc`
+
+Several chapters of one namespace and locale share one lang file. Building a chapter replaces only the keys under
+its own `progression.<namespace>.<chapter>.` prefix, so an edited or removed section leaves nothing stale and other
+chapters' keys are kept. The lang file is read and merged before any output is written.
 
 Copy the `game/` tree into a data pack's `data/` folder. The HTML page is self-contained: no scripts, no external CSS,
 no remote images. A recipe marker becomes a 3×3 crafting grid or a furnace input→result pair drawn as labelled cells;

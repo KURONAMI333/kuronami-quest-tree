@@ -125,18 +125,28 @@ def parse(source: str) -> dict:
             raise ValueError(f"a section must be '## id: Title': {line}")
         if current is None:
             intro.append(line)
-        elif line:
+        elif line or (current["lines"] and current["lines"][-1]):
             current["lines"].append(line)
 
-    while intro and not intro[0]:
-        intro.pop(0)
-    while intro and not intro[-1]:
-        intro.pop()
+    intro = trimmed(intro)
+    for section in sections:
+        section["lines"] = trimmed(section["lines"])
     if not chapter_title:
         raise ValueError("the chapter needs a title (frontmatter title or a '# ' heading)")
     if not sections:
         raise ValueError("the manuscript needs at least one '## id: Title' section")
     return {"meta": meta, "title": chapter_title, "intro": intro, "sections": sections}
+
+
+def trimmed(lines: list) -> list:
+    """Blank lines kept only between paragraphs: none at either end, never two in a row."""
+    out = []
+    for line in lines:
+        if line or (out and out[-1]):
+            out.append(line)
+    while out and not out[-1]:
+        out.pop()
+    return out
 
 
 def markup_line(line: str) -> str:
@@ -154,14 +164,16 @@ def game_data(parsed: dict):
     chapter = meta["chapter"]
     nodes = {}
     lang = {f"progression.{ns}.{chapter}.title": parsed["title"]}
-    if parsed["intro"]:
-        lang[f"progression.{ns}.{chapter}.intro"] = "\n".join(
-            markup_line(line) for line in parsed["intro"])
     for index, section in enumerate(parsed["sections"]):
         node = section["id"]
         nodes[node] = {"x": index * 3, "y": 0, "tasks": [], "rewards": []}
         lang[f"progression.{ns}.{chapter}.{node}.title"] = section["title"]
-        lang[f"progression.{ns}.{chapter}.{node}.desc"] = description(section)
+        text = description(section)
+        if index == 0 and parsed["intro"]:
+            # A chapter has no text of its own in game, so the lead-in opens the first page.
+            lead = "\n".join(markup_line(line) for line in parsed["intro"])
+            text = lead + ("\n\n" + text if text else "")
+        lang[f"progression.{ns}.{chapter}.{node}.desc"] = text
     chapter_json = {
         "icon": {"id": "minecraft:book"},
         "order": 0,
@@ -272,6 +284,8 @@ def web_page(parsed: dict) -> str:
     for section in parsed["sections"]:
         parts.append('  <h2 id="' + html.escape(section["id"]) + '">' + html.escape(section["title"]) + "</h2>")
         for line in section["lines"]:
+            if not line:
+                continue
             rendered = web_line(line)
             if RECIPE.fullmatch(line.strip()):
                 parts.append("  " + rendered)
@@ -286,16 +300,19 @@ def write_json(path: Path, value) -> None:
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def merged_lang(path: Path, lang: dict) -> dict:
-    """Chapters of one namespace and locale share a lang file: keep earlier keys, reject conflicting values."""
+def merged_lang(path: Path, lang: dict, prefix: str) -> dict:
+    """
+    Chapters of one namespace and locale share a lang file. This chapter's keys (all under prefix) replace the ones a
+    previous build wrote, so an edited or removed section leaves nothing stale; other chapters' keys are kept.
+    """
     if not path.exists():
-        return lang
+        return dict(lang)
     previous = json.loads(path.read_text(encoding="utf-8"))
-    for key, value in lang.items():
-        if key in previous and previous[key] != value:
-            raise ValueError(f"conflicting lang key {key}: {previous[key]!r} and {value!r}")
-        previous[key] = value
-    return previous
+    if not isinstance(previous, dict):
+        raise ValueError(f"{path} is not a JSON object")
+    merged = {key: value for key, value in previous.items() if not key.startswith(prefix)}
+    merged.update(lang)
+    return merged
 
 
 def build(source: Path, out: Path) -> dict:
@@ -304,8 +321,10 @@ def build(source: Path, out: Path) -> dict:
     game = out / "game" / "data" / meta["namespace"] / "progression"
     chapter_json, lang = game_data(parsed)
     lang_path = game / "lang" / (meta["locale"] + ".json")
+    # Read and merge before writing anything, so a bad lang file leaves every output as it was.
+    merged = merged_lang(lang_path, lang, f"progression.{meta['namespace']}.{meta['chapter']}.")
     write_json(game / "chapters" / (meta["chapter"] + ".json"), chapter_json)
-    write_json(lang_path, merged_lang(lang_path, lang))
+    write_json(lang_path, merged)
     page = out / "web" / (meta["namespace"] + "-" + meta["chapter"] + "-" + meta["locale"] + ".html")
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(web_page(parsed), encoding="utf-8")

@@ -47,8 +47,10 @@ class GuidebookBuildTest(unittest.TestCase):
             page = paths["html"].read_text(encoding="utf-8")
         self.assertEqual(set(chapter["nodes"]), {"getting_started", "first_pickaxe"})
         self.assertEqual(lang["progression.kqt_guide.intro.getting_started.desc"],
-                         "{item:minecraft:raw_iron} を {embed:minecraft:iron_ingot} で熔かす。\n"
+                         "この章では工具を作ります。\n\n"
+                         "{item:minecraft:raw_iron} を {embed:minecraft:iron_ingot} で熔かす。\n\n"
                          "{embed:minecraft:iron_pickaxe}")
+        self.assertEqual(lang["progression.kqt_guide.intro.first_pickaxe.desc"], "鉄のつるはしを作る。")
         self.assertIn('<div class="recipe-grid">', page)
         self.assertIn('生鉄', page)
         self.assertIn('鉄のつるはし', page)
@@ -97,24 +99,40 @@ class GuidebookBuildTest(unittest.TestCase):
         self.assertEqual(lang["progression.kqt_guide.advanced.advanced_start.title"], "応用")
         self.assertEqual(lang["progression.kqt_guide.intro.title"], "工業への入門")
 
-    def test_conflicting_lang_value_is_an_error(self):
-        changed = SOURCE.replace("## getting_started: はじめに", "## getting_started: 別の名前")
+    def test_rebuilding_an_edited_chapter_replaces_its_own_keys(self):
+        edited = (SOURCE.replace("## getting_started: はじめに", "## getting_started: 別の名前")
+                  .replace("## first_pickaxe: つるはし\n\n鉄のつるはしを作る。\n", ""))
+        advanced = SOURCE.replace("chapter: intro", "chapter: advanced")
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            first = out / "first.md"
-            other = out / "second.md"
-            first.write_text(SOURCE, encoding="utf-8")
-            other.write_text(changed, encoding="utf-8")
-            gb.build(first, out / "generated")
-            with self.assertRaisesRegex(ValueError, "conflicting lang key"):
-                gb.build(other, out / "generated")
+            for name, text in (("a.md", SOURCE), ("b.md", advanced), ("c.md", edited)):
+                (out / name).write_text(text, encoding="utf-8")
+                paths = gb.build(out / name, out / "generated")
+            lang = json.loads(paths["lang"].read_text(encoding="utf-8"))
+        self.assertEqual(lang["progression.kqt_guide.intro.getting_started.title"], "別の名前")
+        self.assertNotIn("progression.kqt_guide.intro.first_pickaxe.title", lang)
+        self.assertEqual(lang["progression.kqt_guide.advanced.first_pickaxe.title"], "つるはし")
 
-    def test_intro_keeps_paragraph_breaks_in_game_data(self):
-        source = SOURCE.replace("この章では工具を作ります。", "最初の段落。\n\n次の段落。")
+    def test_a_broken_lang_file_leaves_the_outputs_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "a.md").write_text(SOURCE, encoding="utf-8")
+            lang_path = out / "generated" / "game" / "data" / "kqt_guide" / "progression" / "lang" / "ja_jp.json"
+            lang_path.parent.mkdir(parents=True)
+            lang_path.write_text("[]", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                gb.build(out / "a.md", out / "generated")
+            self.assertFalse((lang_path.parent.parent / "chapters" / "intro.json").exists())
+
+    def test_paragraph_breaks_reach_the_game_and_the_lead_in_opens_the_first_page(self):
+        source = (SOURCE.replace("この章では工具を作ります。", "最初の段落。\n\n\n次の段落。")
+                  .replace("鉄のつるはしを作る。", "一段目。\n\n二段目。"))
         parsed = gb.parse(source)
         self.assertEqual(parsed["intro"], ["最初の段落。", "", "次の段落。"])
         game, lang = gb.game_data(parsed)
-        self.assertEqual(lang["progression.kqt_guide.intro.intro"], "最初の段落。\n\n次の段落。")
+        self.assertTrue(lang["progression.kqt_guide.intro.getting_started.desc"].startswith("最初の段落。\n\n次の段落。\n\n"))
+        self.assertEqual(lang["progression.kqt_guide.intro.first_pickaxe.desc"], "一段目。\n\n二段目。")
+        self.assertNotIn("progression.kqt_guide.intro.intro", lang)
         self.assertNotIn("<p></p>", gb.web_page(parsed))
 
 
