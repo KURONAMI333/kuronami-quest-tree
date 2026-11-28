@@ -8,7 +8,6 @@ import com.kuronami.questtree.progress.ProgressRules.State;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -142,17 +141,21 @@ public final class ItemTooltips {
     }
 
     /**
-     * Rebuilds the explanation index only when the model or the recipe manager changes. An unloaded level or an empty
-     * recipe list is not a generation: the index is built again once recipes are there.
+     * Rebuilds the explanation index only when the model or the recipes change. The client keeps one RecipeManager and
+     * replaces its map on every recipe sync (1.21.1 {@code RecipeManager.replaceRecipes}), so the generation is the
+     * recipe collection, not the manager. With no level the index is dropped; with no recipes yet it is built without
+     * them and not kept, so a pack with no recipes still finds {@code {item:}} pages and a later sync adds the rest.
      */
     private static void ensureGuideIndex() {
         ClientModel model = ClientProgress.model();
         var level = net.minecraft.client.Minecraft.getInstance().level;
-        Object recipes = level == null ? null : level.getRecipeManager();
+        var recipes = level == null ? null : level.getRecipeManager().getRecipes();
         if (GuideIndex.fresh(guideModel, guideRecipes, model, recipes)) {
             return;
         }
-        if (recipes == null || ((RecipeManager) recipes).getRecipes().isEmpty()) {
+        if (level == null) {
+            GUIDE_BY_ITEM.clear();
+            guideModel = null;
             guideRecipes = null;
             return;
         }
@@ -169,7 +172,7 @@ public final class ItemTooltips {
         GUIDE_BY_ITEM.clear();
         GUIDE_BY_ITEM.putAll(GuideIndex.byItem(pages, GuideRecipeView::recipeItems));
         guideModel = model;
-        guideRecipes = recipes;
+        guideRecipes = recipes.isEmpty() ? null : recipes;
     }
 
     /**

@@ -96,9 +96,13 @@ final class GuideSearch {
         }
     }
 
-    /** Matches a query against a haystack that was already normalised when the model was built. */
+    /** Matches a raw query against a haystack that was already normalised. */
     static boolean matches(String normalisedText, String query) {
-        String needle = normalizeQuery(query);
-        return needle.isEmpty() || normalisedText.contains(needle);
+        return matchesNormalized(normalisedText, normalizeQuery(query));
+    }
+
+    /** Both sides already normalised: the search loop normalises the query once, not once per node. */
+    static boolean matchesNormalized(String normalisedText, String normalisedQuery) {
+        return normalisedQuery.isEmpty() || normalisedText.contains(normalisedQuery);
     }
 }

@@ -80,6 +80,9 @@ public final class GuidePageScreen extends Screen {
     private void back() {
         if (parent != null) {
             Minecraft.getInstance().setScreen(parent);
+        } else if (ProgressScreen.refused()) {
+            // The book was locked while this page was open: leave instead of staying stuck on the page.
+            Minecraft.getInstance().setScreen(null);
         } else {
             ProgressScreen.openAt(GuideLinks.pageTarget(nodeKey));
         }

@@ -444,7 +444,7 @@ public class ProgressScreen extends Screen {
     }
 
     private static boolean nodeMatches(ClientModel.Node n, String q) {
-        return GuideSearch.matches(n.searchText, q);
+        return GuideSearch.matchesNormalized(n.searchText(), q);
     }
 
     /** Enter: the next match (in the open chapter first, then across chapters), centred and selected. */

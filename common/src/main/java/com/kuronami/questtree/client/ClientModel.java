@@ -450,8 +450,8 @@ public final class ClientModel {
         public final List<FtbText.Line> description;
         /** The resolved markup before parsing, so the guide search can read the body text without rebuilding it. */
         public final String descriptionText;
-        /** Title, tasks, rewards, choice and body in one normalised string, built once with the model. */
-        public final String searchText;
+        private String searchText;
+        private String searchLanguage;
 
         Node(ClientModel m, Chapter ch, String id, JsonObject o) {
             this.id = id;
@@ -617,11 +617,6 @@ public final class ClientModel {
             }
             this.descriptionText = d == null ? "" : d;
             this.description = d == null ? List.of() : FtbText.descriptionLines(d);
-            this.searchText = GuideSearch.nodeSearchText(title.getString(),
-                    tasks.stream().filter(t -> !t.skipped).map(t -> t.name().getString()).toList(),
-                    rewards.stream().map(r -> r.getHoverName().getString()).toList(),
-                    choice.stream().map(r -> r.getHoverName().getString()).toList(),
-                    descriptionText);
             double scale = o.has("icon_scale") && o.get("icon_scale").isJsonPrimitive()
                     && o.get("icon_scale").getAsJsonPrimitive().isNumber() ? o.get("icon_scale").getAsDouble() : 1;
             this.iconScale = clamp(scale, 0.25, 4);
@@ -637,6 +632,23 @@ public final class ClientModel {
                     ? o.get("preset").getAsString() : "";
             this.iconTexture = custom.texture;
             this.iconEntity = custom.entity;
+        }
+
+        /**
+         * Title, tasks, rewards, choice and body in one normalised string. Names are translated, so the string is kept
+         * per language and built again after the player switches language, not on every key press.
+         */
+        public String searchText() {
+            String language = Minecraft.getInstance().getLanguageManager().getSelected();
+            if (searchText == null || !language.equals(searchLanguage)) {
+                searchText = GuideSearch.nodeSearchText(title.getString(),
+                        tasks.stream().filter(t -> !t.skipped).map(t -> t.name().getString()).toList(),
+                        rewards.stream().map(r -> r.getHoverName().getString()).toList(),
+                        choice.stream().map(r -> r.getHoverName().getString()).toList(),
+                        descriptionText);
+                searchLanguage = language;
+            }
+            return searchText;
         }
 
         /**
