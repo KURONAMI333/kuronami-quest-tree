@@ -8,6 +8,7 @@ import com.kuronami.questtree.progress.ProgressRules.State;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeManager;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,6 +32,9 @@ public final class ItemTooltips {
     private static Object builtFor;
     private static Object builtRules;
     private static int builtPins = -1;
+    /** The page index follows the model and the recipe manager, not the player's progress. */
+    private static Object guideModel;
+    private static Object guideRecipes;
 
     private ItemTooltips() {
     }
@@ -102,25 +106,71 @@ public final class ItemTooltips {
      * Uses the same index as the tooltips.
      */
     public static String questFor(ItemStack stack) {
+        return forStack(stack, false);
+    }
+
+    /** The page that explains this item first, falling back to the quests that want it: the guide key's order. */
+    public static String guideFor(ItemStack stack) {
+        return forStack(stack, true);
+    }
+
+    private static String forStack(ItemStack stack, boolean preferGuide) {
         ProgressRules rules = ClientProgress.rules();
         if (rules == null || ClientProgress.model() == null || stack.isEmpty()) {
             return null;
         }
         PlayerProgress p = ClientProgress.progress();
         ensureIndex(rules, p);
+        ensureGuideIndex();
         var registries = net.minecraft.client.Minecraft.getInstance().level == null ? null
                 : net.minecraft.client.Minecraft.getInstance().level.registryAccess();
-        for (Want w : BY_ITEM.getOrDefault(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), List.of())) {
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        List<String> wants = new ArrayList<>();
+        for (Want w : BY_ITEM.getOrDefault(id, List.of())) {
             if (w.requirement.matches(stack, registries)) {
-                return w.node;
+                wants.add(w.node);
             }
         }
+        List<String> tags = new ArrayList<>();
         for (Want w : BY_TAG) {
             if (w.requirement.matches(stack, registries)) {
-                return w.node;
+                tags.add(w.node);
             }
         }
-        return GUIDE_BY_ITEM.get(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        return GuideIndex.pickFor(id, wants, tags, GUIDE_BY_ITEM, preferGuide);
+    }
+
+    /**
+     * Rebuilds the explanation index only when the model or the recipe manager changes. An unloaded level or an empty
+     * recipe list is not a generation: the index is built again once recipes are there.
+     */
+    private static void ensureGuideIndex() {
+        ClientModel model = ClientProgress.model();
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        Object recipes = level == null ? null : level.getRecipeManager();
+        if (GuideIndex.fresh(guideModel, guideRecipes, model, recipes)) {
+            return;
+        }
+        if (recipes == null || ((RecipeManager) recipes).getRecipes().isEmpty()) {
+            guideRecipes = null;
+            return;
+        }
+        List<GuideIndex.Page> pages = new ArrayList<>();
+        if (model != null) {
+            for (ClientModel.Chapter chapter : model.chapters) {
+                boolean hidden = ClientProgress.chapterHidden(chapter.id);
+                boolean reading = !chapter.nodes.isEmpty() && chapter.nodes.values().stream()
+                        .allMatch(n -> n.tasks.isEmpty() && n.rewards.isEmpty());
+                for (ClientModel.Node n : chapter.nodes.values()) {
+                    pages.add(new GuideIndex.Page(n.key, n.description, reading,
+                            !hidden && ClientProgress.visible(n.key)));
+                }
+            }
+        }
+        GUIDE_BY_ITEM.clear();
+        GUIDE_BY_ITEM.putAll(GuideIndex.byItem(pages, GuideRecipeView::recipeItems));
+        guideModel = model;
+        guideRecipes = recipes;
     }
 
     /**
@@ -165,27 +215,5 @@ public final class ItemTooltips {
         }
         // pinned quests first
         BY_ITEM.values().forEach(l -> l.sort((a, b) -> Boolean.compare(Pins.has(b.node), Pins.has(a.node))));
-        GUIDE_BY_ITEM.clear();
-        ClientModel model = ClientProgress.model();
-        if (model != null) {
-            Map<String, String> questMentions = new HashMap<>();
-            for (ClientModel.Chapter chapter : model.chapters) {
-                boolean reading = !chapter.nodes.isEmpty() && chapter.nodes.values().stream()
-                        .allMatch(n -> n.tasks.isEmpty() && n.rewards.isEmpty());
-                for (ClientModel.Node n : chapter.nodes.values()) {
-                    if (n.descriptionText == null || n.descriptionText.isEmpty()) {
-                        continue;
-                    }
-                    Map<String, String> target = reading ? GUIDE_BY_ITEM : questMentions;
-                    for (String spec : GuideItems.items(n.descriptionText, GuideRecipeView::recipeItems)) {
-                        target.putIfAbsent(spec, n.key);
-                    }
-                }
-            }
-            // a reading page is the item's explanation; a quest that merely mentions it must not take that slot
-            for (var mention : questMentions.entrySet()) {
-                GUIDE_BY_ITEM.putIfAbsent(mention.getKey(), mention.getValue());
-            }
-        }
     }
 }

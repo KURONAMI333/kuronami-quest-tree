@@ -19,8 +19,13 @@ final class GuideItems {
         if (description == null || description.isEmpty()) {
             return List.of();
         }
+        return itemsFromLines(FtbText.descriptionLines(description), recipeItems);
+    }
+
+    /** The same list from the lines a model built, so a sync never parses the description again. */
+    static List<String> itemsFromLines(List<FtbText.Line> lines, Function<String, Collection<String>> recipeItems) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
-        for (FtbText.Line line : FtbText.descriptionLines(description)) {
+        for (FtbText.Line line : lines) {
             for (FtbText.Token token : line.tokens()) {
                 if (token.kind() == FtbText.Token.Kind.ITEM) {
                     if (!token.target().isEmpty()) {

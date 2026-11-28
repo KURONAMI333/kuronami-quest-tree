@@ -523,12 +523,13 @@ public final class ClientProgress {
                 stack = slot.getItem();
             }
         }
-        String quest = ItemTooltips.questFor(stack);
+        // the open key keeps the wants-first order; the guide key reads the explanation first. Once a key is
+        // recognised it stays consumed even when the page is hidden or the book refuses to open.
+        String quest = guide ? ItemTooltips.guideFor(stack) : ItemTooltips.questFor(stack);
         if (quest == null) {
             return false;
         }
         if (guide) {
-            // the same item, but the reading view rather than the map: G over an item opens its guide page
             GuidePageScreen.open(null, quest);
         } else {
             ProgressScreen.openAt(quest);
